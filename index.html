@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Community Copilot — AI Assistant for Web3 Teams</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#131824; --panel2:#1a2133; --border:#26304a;
+    --text:#e8ecf4; --muted:#93a0b8; --accent:#ff7a45; --accent2:#ffb347;
+    --green:#2ecc71; --amber:#f5b041; --red:#e74c3c; --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh}
+  header{padding:28px 24px 8px;max-width:1080px;margin:0 auto}
+  .badge{display:inline-block;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#14100c;font-weight:700;font-size:12px;padding:4px 10px;border-radius:999px;letter-spacing:.04em}
+  h1{font-size:32px;margin:12px 0 6px}
+  h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:720px;line-height:1.55}
+  main{max-width:1080px;margin:0 auto;padding:20px 24px 48px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .tab{background:var(--panel);border:1px solid var(--border);color:var(--muted);padding:11px 18px;border-radius:999px;cursor:pointer;font-size:15px;font-weight:600;transition:.15s}
+  .tab:hover{color:var(--text)}
+  .tab.active{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#14100c;border-color:transparent}
+  .panel{display:none;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:22px}
+  .panel.active{display:block}
+  .panel h2{font-size:20px;margin-bottom:6px}
+  .hint{color:var(--muted);font-size:14px;line-height:1.55;margin-bottom:16px}
+  label{display:block;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px}
+  textarea,input[type=text],select{width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:12px 14px;font-size:15px;font-family:inherit;outline:none}
+  textarea:focus,input:focus,select:focus{border-color:var(--accent)}
+  textarea{resize:vertical;line-height:1.5}
+  .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  @media(max-width:760px){.row{grid-template-columns:1fr}}
+  button.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#14100c;border:none;padding:12px 22px;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;margin-top:16px}
+  button.primary:hover{filter:brightness(1.08)}
+  button.ghost{background:transparent;border:1px solid var(--border);color:var(--muted);padding:9px 16px;border-radius:10px;cursor:pointer;font-size:14px;margin-top:16px;margin-left:8px}
+  button.ghost:hover{color:var(--text)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{background:var(--panel2);border:1px solid var(--border);color:var(--muted);padding:7px 13px;border-radius:999px;cursor:pointer;font-size:13px}
+  .chip:hover{color:var(--text);border-color:var(--accent)}
+  .chat{margin-top:18px;display:flex;flex-direction:column;gap:12px;max-height:460px;overflow-y:auto;padding-right:4px}
+  .msg{padding:13px 16px;border-radius:12px;line-height:1.6;font-size:15px;max-width:88%}
+  .msg.user{align-self:flex-end;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#14100c;font-weight:600}
+  .msg.bot{align-self:flex-start;background:var(--panel2);border:1px solid var(--border)}
+  .msg .src{display:block;margin-top:10px;padding-top:9px;border-top:1px dashed var(--border);color:var(--muted);font-size:12.5px}
+  .askrow{display:flex;gap:10px;margin-top:16px}
+  .askrow input{flex:1}
+  .askrow button{margin-top:0}
+  .result{margin-top:18px;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:18px;display:none}
+  .result.show{display:block}
+  .verdict{font-size:20px;font-weight:800;margin-bottom:4px}
+  .meter{height:12px;background:#0b0e14;border-radius:999px;overflow:hidden;margin:12px 0 6px}
+  .meter>div{height:100%;border-radius:999px;transition:width .5s}
+  .scorelabel{color:var(--muted);font-size:13px}
+  ul.reasons{margin:14px 0 0 18px;line-height:1.75;font-size:14.5px}
+  ul.reasons li.bad{color:#f1948a}
+  ul.reasons li.good{color:#82e0aa}
+  .draft{white-space:pre-wrap;line-height:1.65;font-size:15px}
+  .meta{color:var(--muted);font-size:13px;margin-top:10px}
+  footer{max-width:1080px;margin:0 auto;padding:0 24px 36px;color:var(--muted);font-size:13px;line-height:1.6}
+  .status{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .status b{color:var(--amber)}
+</style>
+</head>
+<body>
+<header>
+  <span class="badge">FIREWORKS ULTRA-FAST BUILDATHON</span>
+  <h1>Community <span class="grad">Copilot</span></h1>
+  <p class="sub">An AI assistant for Web3 community teams, built by a community manager, for community managers. Answer member FAQs from your own docs, flag scam links before members click them, and draft announcements in seconds.</p>
+  <p class="status" id="modelStatus"></p>
+</header>
+
+<main>
+  <nav class="tabs">
+    <button class="tab active" data-tab="faq">💬 FAQ Chat</button>
+    <button class="tab" data-tab="scam">🛡️ Scam Link Check</button>
+    <button class="tab" data-tab="announce">📣 Announcement Drafter</button>
+  </nav>
+
+  <!-- ============ TAB 1: FAQ CHAT ============ -->
+  <section class="panel active" id="panel-faq">
+    <h2>Answer members from your own docs</h2>
+    <p class="hint">Paste your project docs, FAQ or announcement history below. The assistant answers only from that text and shows the exact source passage, so moderators can trust and verify every reply.</p>
+    <label for="docs">Project docs</label>
+    <textarea id="docs" rows="9"></textarea>
+    <div class="chips" id="suggested"></div>
+    <div class="chat" id="chat"></div>
+    <div class="askrow">
+      <input type="text" id="question" placeholder="Ask a member question, e.g. When does staking start?">
+      <button class="primary" id="askBtn">Ask</button>
+    </div>
+  </section>
+
+  <!-- ============ TAB 2: SCAM CHECK ============ -->
+  <section class="panel" id="panel-scam">
+    <h2>Check a link or message before members click</h2>
+    <p class="hint">Paste a suspicious link or a full DM. The checker scores lookalike domains, shortened URLs, urgency pressure, seed phrase requests and fake airdrop or mint claims, then explains every flag in plain words a moderator can copy into the chat.</p>
+    <label for="scamInput">Link or message</label>
+    <textarea id="scamInput" rows="4" placeholder="Paste the suspicious link or message here"></textarea>
+    <div class="chips">
+      <button class="chip" data-sample="scam1">Try a fake mint DM</button>
+      <button class="chip" data-sample="scam2">Try a seed phrase scam</button>
+      <button class="chip" data-sample="scam3">Try a legit announcement</button>
+    </div>
+    <button class="primary" id="checkBtn">Check it</button>
+    <div class="result" id="scamResult"></div>
+  </section>
+
+  <!-- ============ TAB 3: ANNOUNCEMENT DRAFTER ============ -->
+  <section class="panel" id="panel-announce">
+    <h2>Turn plain words into a ready to post announcement</h2>
+    <p class="hint">Type the news the way you would say it. Pick a tone and platform, and get a formatted draft with a call to action, ready for a moderator to approve and post.</p>
+    <label for="topic">What is the news?</label>
+    <input type="text" id="topic" placeholder="e.g. Staking goes live on Friday">
+    <label for="details">Details (one point per line)</label>
+    <textarea id="details" rows="4" placeholder="12% APY for the first 30 days&#10;Minimum stake 100 tokens&#10;Rewards paid weekly"></textarea>
+    <div class="row">
+      <div>
+        <label for="tone">Tone</label>
+        <select id="tone">
+          <option value="hype">Hype</option>
+          <option value="professional">Professional</option>
+          <option value="friendly">Friendly</option>
+          <option value="urgent">Urgent</option>
+        </select>
+      </div>
+      <div>
+        <label for="platform">Platform</label>
+        <select id="platform">
+          <option value="telegram">Telegram</option>
+          <option value="discord">Discord</option>
+          <option value="x">X (Twitter)</option>
+        </select>
+      </div>
+      <div>
+        <label for="link">Link (optional)</label>
+        <input type="text" id="link" placeholder="https://yourproject.xyz/staking">
+      </div>
+    </div>
+    <button class="primary" id="draftBtn">Draft announcement</button>
+    <button class="ghost" id="sampleDraftBtn">Load sample</button>
+    <div class="result" id="draftResult"></div>
+  </section>
+</main>
+
+<footer>
+  Roadmap: Discord and Telegram bot integration, impersonator handle monitoring, multi project workspaces, moderator approval queue.
+  Built for the Fireworks Ultra-fast Buildathon, Indie track. FAQ answers are grounded in the pasted docs and written by Fireworks Nexus Auto through a local server proxy, with an offline extractive fallback.
+</footer>
+
+<script>
+/* ================================================================
+   CONFIG — Fireworks Nexus integration
+   The browser never holds an API key. It calls POST /api/chat on
+   server.py, which holds the Nexus key server-side (env var or
+   git-ignored .env) and forwards to Fireworks Nexus Auto
+   (model "auto") at api.fireworks.ai. If the proxy or key is
+   unavailable (e.g. opening this file directly), the FAQ tab falls
+   back to extractive answers from the docs, fully offline.
+   ================================================================ */
+const APP_CONFIG = {
+  useRemoteModel: true,
+  model: "Nexus Auto",
+  apiUrl: "/api/chat"
+};
+
+document.getElementById("modelStatus").innerHTML = APP_CONFIG.useRemoteModel
+  ? "Model: <b>Fireworks " + APP_CONFIG.model + "</b> via local server proxy, with offline fallback."
+  : "Demo mode: <b>local retrieval, works offline</b>.";
+
+/* ---------------- Tabs ---------------- */
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+/* ================================================================
+   TAB 1 — FAQ CHAT (local retrieval, RAG-shaped)
+   ================================================================ */
+const SAMPLE_DOCS = `NovaChain FAQ and Community Docs
+
+What is NovaChain?
+NovaChain is a Layer 2 network built for fast, low cost payments. Transactions confirm in under one second and cost less than one cent.
+
+When does staking start?
+Staking goes live on Friday 19 December at 14:00 UTC. The first 30 days earn 12% APY. The minimum stake is 100 NOVA tokens and rewards are paid every Monday.
+
+How do I claim the airdrop?
+The airdrop claim opens on 5 January. Eligible wallets are those that used the NovaChain testnet before 1 December. Claims are only ever made at claim.novachain.xyz. The team will never DM you a claim link.
+
+What are the official links?
+Website: novachain.xyz. X: @NovaChainHQ. Discord: discord.gg/novachain. Telegram: t.me/novachain. Any other domain or handle is not official.
+
+How do I get support?
+Open a ticket in the Discord support channel. Admins will never DM you first and will never ask for your seed phrase or private key. Anyone asking for those is a scammer.
+
+When is the token launch?
+The NOVA token launches in Q1 2027. There is no presale and no private sale. Anyone selling NOVA before launch is running a scam.
+
+How do I bridge funds?
+Use the official bridge at bridge.novachain.xyz. Bridging from Ethereum takes about 10 minutes. Always check the domain carefully before connecting your wallet.`;
+
+const docsEl = document.getElementById("docs");
+docsEl.value = SAMPLE_DOCS;
+
+const STOP = new Set("the a an and or of to in is are do does how when what where who why can i you your my me we our it this that for on at with from be will".split(" "));
+const tokens = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
+
+function chunkDocs(text){
+  // Split on blank lines; keep heading + body together.
+  return text.split(/\n\s*\n/).map(c => c.trim()).filter(c => c.length > 15);
+}
+
+function retrieve(question, chunks, topN = 2){
+  const q = tokens(question);
+  const df = {};
+  chunks.forEach(c => new Set(tokens(c)).forEach(w => df[w] = (df[w] || 0) + 1));
+  const scored = chunks.map(c => {
+    const words = tokens(c);
+    const freq = {};
+    words.forEach(w => freq[w] = (freq[w] || 0) + 1);
+    let score = 0;
+    q.forEach(w => {
+      if (freq[w]) score += freq[w] * Math.log(1 + chunks.length / (df[w] || 1));
+    });
+    // Bonus when question words appear in the chunk's first line (the heading).
+    const heading = tokens(c.split("\n")[0]);
+    q.forEach(w => { if (heading.includes(w)) score += 3; });
+    return { chunk: c, score };
+  }).filter(s => s.score > 0).sort((a, b) => b.score - a.score);
+  return scored.slice(0, topN);
+}
+
+function extractAnswer(question, hits){
+  if (!hits.length){
+    return { text: "I could not find that in the project docs. A moderator should answer this one, and consider adding it to the FAQ so the assistant learns it.",
+             source: null };
+  }
+  const best = hits[0].chunk;
+  const lines = best.split("\n").map(l => l.trim()).filter(Boolean);
+  const body = lines.length > 1 ? lines.slice(1).join(" ") : lines[0];
+  return { text: body, source: lines[0] };
+}
+
+async function askModel(question, hits){
+  // Nexus chat completion via the local server proxy (server.py holds
+  // the key); retrieved passages go as grounding context.
+  const context = hits.map(h => h.chunk).join("\n\n");
+  const res = await fetch(APP_CONFIG.apiUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, context })
+  });
+  if (!res.ok) throw new Error("Model request failed: " + res.status);
+  const data = await res.json();
+  return { text: data.text.trim(),
+           source: hits.length ? hits[0].chunk.split("\n")[0] : null };
+}
+
+const chatEl = document.getElementById("chat");
+function addMsg(text, who, source){
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.textContent = text;
+  if (source){
+    const s = document.createElement("span");
+    s.className = "src";
+    s.textContent = "Source from docs: " + source;
+    div.appendChild(s);
+  }
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+async function ask(question){
+  if (!question.trim()) return;
+  addMsg(question, "user");
+  const chunks = chunkDocs(docsEl.value);
+  const hits = retrieve(question, chunks);
+  try {
+    const ans = APP_CONFIG.useRemoteModel
+      ? await askModel(question, hits)
+      : extractAnswer(question, hits);
+    addMsg(ans.text, "bot", ans.source);
+  } catch (e) {
+    const ans = extractAnswer(question, hits);
+    addMsg(ans.text + " (Model unavailable, answered from docs directly.)", "bot", ans.source);
+  }
+}
+
+document.getElementById("askBtn").addEventListener("click", () => {
+  const q = document.getElementById("question");
+  ask(q.value); q.value = "";
+});
+document.getElementById("question").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("askBtn").click();
+});
+
+const SUGGESTED = ["When does staking start?", "How do I claim the airdrop?",
+                   "What are the official links?", "Will admins DM me first?",
+                   "Is there a presale?"];
+const sugEl = document.getElementById("suggested");
+SUGGESTED.forEach(q => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = q;
+  b.addEventListener("click", () => ask(q));
+  sugEl.appendChild(b);
+});
+addMsg("Hi, I answer member questions from the project docs above. Try one of the suggested questions, or paste your own docs and ask anything.", "bot");
+
+/* ================================================================
+   TAB 2 — SCAM LINK CHECK
+   ================================================================ */
+const SHORTENERS = ["bit.ly","tinyurl.com","t.co","goo.gl","rb.gy","cutt.ly","is.gd","shorturl.at","rebrand.ly"];
+const RISKY_TLDS = [".xyz-airdrop",".top",".click",".buzz",".live-claim",".online-claim"];
+const BRAND_WORDS = ["novachain","binance","coinbase","metamask","opensea","uniswap","phantom","ledger","trustwallet"];
+const OFFICIAL = ["novachain.xyz","discord.gg","t.me","x.com","twitter.com"];
+
+function analyzeScam(raw){
+  const text = raw.trim();
+  const lower = text.toLowerCase();
+  let score = 0;
+  const reasons = [];
+  const add = (pts, msg, good=false) => { score += pts; reasons.push({ msg, good }); };
+
+  const urls = text.match(/https?:\/\/[^\s]+|www\.[^\s]+|[a-z0-9-]+\.[a-z]{2,}(\/[^\s]*)?/gi) || [];
+  const domains = urls.map(u => u.replace(/^https?:\/\//i, "").replace(/^www\./i, "").split("/")[0].toLowerCase());
+
+  domains.forEach(d => {
+    if (SHORTENERS.some(s => d === s || d.endsWith("." + s)))
+      add(25, "Shortened URL (" + d + ") hides the real destination. Legit projects post full official links.");
+    if (/[0-9]/.test(d) && BRAND_WORDS.some(b => d.includes(b.slice(0, 5))))
+      add(25, "Domain " + d + " mixes a brand name with numbers, a classic lookalike trick.");
+    BRAND_WORDS.forEach(b => {
+      if (d.includes(b) && !OFFICIAL.some(o => d === o || d.endsWith("." + o)))
+        add(30, "Domain " + d + " uses the name \"" + b + "\" but is not an official domain. Impersonator site.");
+      const squashed = d.replace(/[-_]/g, "");
+      if (squashed.includes(b) && d.includes("-") && !OFFICIAL.some(o => d.endsWith(o)))
+        add(15, "Hyphenated brand domain (" + d + ") is a common fake mint and claim pattern.");
+    });
+    if (RISKY_TLDS.some(t => d.includes(t)))
+      add(15, "Domain " + d + " uses a TLD pattern heavily used by phishing pages.");
+    if ((d.match(/-/g) || []).length >= 2)
+      add(10, "Domain " + d + " has multiple hyphens, unusual for an official project site.");
+  });
+
+  if (/seed phrase|private key|recovery phrase|12 words|24 words/i.test(text))
+    add(45, "Asks for a seed phrase or private key. No real admin or support agent ever needs this. Instant scam.");
+  if (/connect (your )?wallet/i.test(text) && domains.length && !domains.some(d => OFFICIAL.some(o => d.endsWith(o))))
+    add(20, "Asks you to connect a wallet on a non official site. That is how drainers steal funds.");
+  if (/urgent|act now|last chance|hurry|expires in|only \d+ (spots|left)|limited time|immediately/i.test(text))
+    add(15, "Urgency pressure. Scammers rush you so you do not stop to verify.");
+  if (/free (airdrop|mint|tokens|nft)|claim your (free|reward)|you (have )?won|congratulations|selected winner|double your/i.test(text))
+    add(20, "Free money claim. Unexpected airdrops, prizes and doubling offers are bait.");
+  if (/dm me|message me privately|send me|deposit first|pay (a )?fee to (claim|unlock|withdraw)/i.test(text))
+    add(15, "Pushes you to DM or pay first. Official processes happen in public channels.");
+  if (/admin|support team|official team/i.test(text) && /dm|private|direct message/i.test(text))
+    add(15, "Claims to be admin or support in DMs. Real admins do not DM first.");
+
+  if (domains.length && domains.every(d => OFFICIAL.some(o => d === o || d.endsWith("." + o))))
+    add(-20, "All links point to known official domains.", true);
+  if (!urls.length && score === 0)
+    add(0, "No links found and no scam patterns matched. Still verify the sender before acting.", true);
+  if (score <= 0 && urls.length)
+    add(0, "No scam patterns matched. Still confirm the link against the project's official announcements.", true);
+
+  score = Math.max(0, Math.min(100, score));
+  const verdict = score >= 60 ? { label: "🚨 Almost certainly a scam", color: "var(--red)" }
+                : score >= 30 ? { label: "⚠️ Suspicious, do not click", color: "var(--amber)" }
+                : score >= 10 ? { label: "🟡 Some warning signs", color: "var(--amber)" }
+                :               { label: "✅ Looks safe", color: "var(--green)" };
+  return { score, verdict, reasons };
+}
+
+const SCAM_SAMPLES = {
+  scam1: "🚨 URGENT: NovaChain free mint is LIVE for the next 10 minutes only! Connect your wallet and claim your free NFT now: https://novachain-mint-claim.xyz-airdrop.top Limited spots, act now!",
+  scam2: "Hello, I am from the official support team. Your wallet has been flagged. DM me privately and confirm your seed phrase immediately to secure your funds.",
+  scam3: "Staking goes live Friday 19 December at 14:00 UTC. Full details in our announcement: https://novachain.xyz/blog/staking Questions? Open a ticket in Discord, admins never DM first."
+};
+document.querySelectorAll("[data-sample]").forEach(b => {
+  b.addEventListener("click", () => {
+    document.getElementById("scamInput").value = SCAM_SAMPLES[b.dataset.sample];
+    document.getElementById("checkBtn").click();
+  });
+});
+
+document.getElementById("checkBtn").addEventListener("click", () => {
+  const val = document.getElementById("scamInput").value;
+  const box = document.getElementById("scamResult");
+  if (!val.trim()){ box.className = "result show"; box.innerHTML = "<p>Paste a link or message first.</p>"; return; }
+  const r = analyzeScam(val);
+  box.className = "result show";
+  box.innerHTML =
+    '<div class="verdict" style="color:' + r.verdict.color + '">' + r.verdict.label + "</div>" +
+    '<div class="meter"><div style="width:' + r.score + "%;background:" + r.verdict.color + '"></div></div>' +
+    '<div class="scorelabel">Risk score: ' + r.score + " / 100</div>" +
+    '<ul class="reasons">' +
+      r.reasons.map(x => '<li class="' + (x.good ? "good" : "bad") + '">' + x.msg + "</li>").join("") +
+    "</ul>" +
+    '<p class="meta">Moderator action: ' + (r.score >= 30
+      ? "delete the message, warn the chat, and ban the sender if it came from a member account."
+      : "no action needed, but keep an eye on the sender.") + "</p>";
+});
+
+/* ================================================================
+   TAB 3 — ANNOUNCEMENT DRAFTER
+   ================================================================ */
+const TEMPLATES = {
+  hype: {
+    telegram: t => "🚀🔥 " + t.headline + " 🔥🚀\n\n" + t.bullets + "\n\nThis is the moment we have been building towards, fam. Do not sleep on it.\n" + t.cta,
+    discord:  t => "# 🚀 " + t.headline + "\n\n" + t.bullets + "\n\n@everyone, this is the moment we have been building towards. Do not sleep on it.\n" + t.cta,
+    x:        t => "🚀 " + t.headline + "\n\n" + t.firstBullet + "\n\nDo not sleep on it, fam. " + t.ctaShort
+  },
+  professional: {
+    telegram: t => "📢 " + t.headline + "\n\n" + t.bullets + "\n\nFull details are available at the link below. Questions are welcome in the chat.\n" + t.cta,
+    discord:  t => "# 📢 " + t.headline + "\n\n" + t.bullets + "\n\nFull details are available at the link below. Please open a support ticket if you need help.\n" + t.cta,
+    x:        t => "📢 " + t.headline + "\n\n" + t.firstBullet + "\n\nFull details: " + t.ctaShort
+  },
+  friendly: {
+    telegram: t => "👋 Hey everyone, good news!\n\n" + t.headline + "\n\n" + t.bullets + "\n\nWe are excited to share this with you. Tell us what you think below 👇\n" + t.cta,
+    discord:  t => "# 👋 " + t.headline + "\n\nHey everyone, good news!\n\n" + t.bullets + "\n\nTell us what you think in the thread below 👇\n" + t.cta,
+    x:        t => "👋 Good news, everyone!\n\n" + t.headline + "\n\n" + t.firstBullet + "\n\n" + t.ctaShort
+  },
+  urgent: {
+    telegram: t => "⏰ " + t.headline + "\n\n" + t.bullets + "\n\nPlease act before the deadline and only use the official link below. Admins will never DM you about this.\n" + t.cta,
+    discord:  t => "# ⏰ " + t.headline + "\n\n" + t.bullets + "\n\n@everyone please act before the deadline and only use the official link below. Admins will never DM you about this.\n" + t.cta,
+    x:        t => "⏰ " + t.headline + "\n\n" + t.firstBullet + "\n\nOnly use the official link. Admins never DM first. " + t.ctaShort
+  }
+};
+
+function draftAnnouncement(){
+  const topic = document.getElementById("topic").value.trim();
+  const details = document.getElementById("details").value.split("\n").map(s => s.trim()).filter(Boolean);
+  const tone = document.getElementById("tone").value;
+  const platform = document.getElementById("platform").value;
+  const link = document.getElementById("link").value.trim();
+  const box = document.getElementById("draftResult");
+  if (!topic){
+    box.className = "result show";
+    box.innerHTML = "<p>Type the news first, for example: Staking goes live on Friday.</p>";
+    return;
+  }
+  const headline = topic.charAt(0).toUpperCase() + topic.slice(1);
+  const t = {
+    headline,
+    bullets: details.length ? details.map(d => "• " + d).join("\n") : "• More details coming shortly.",
+    firstBullet: details.length ? details[0] + "." : "",
+    cta: link ? "\n👉 " + link : "",
+    ctaShort: link || ""
+  };
+  let draft = TEMPLATES[tone][platform](t).replace(/\n{3,}/g, "\n\n").trim();
+  if (platform === "x" && draft.length > 280)
+    draft = draft.slice(0, 277).trim() + "...";
+  box.className = "result show";
+  box.innerHTML = '<div class="draft"></div>' +
+    '<p class="meta">' + draft.length + " characters" +
+    (platform === "x" ? " (X limit 280)" : "") +
+    " · " + platform + " · " + tone + " tone</p>" +
+    '<button class="ghost" id="copyBtn" style="margin-left:0">Copy draft</button>';
+  box.querySelector(".draft").textContent = draft;
+  document.getElementById("copyBtn").addEventListener("click", async e => {
+    try { await navigator.clipboard.writeText(draft); e.target.textContent = "Copied ✅"; }
+    catch { e.target.textContent = "Select the text and copy manually"; }
+  });
+}
+document.getElementById("draftBtn").addEventListener("click", draftAnnouncement);
+document.getElementById("sampleDraftBtn").addEventListener("click", () => {
+  document.getElementById("topic").value = "Staking goes live on Friday";
+  document.getElementById("details").value = "12% APY for the first 30 days\nMinimum stake 100 NOVA\nRewards paid every Monday\nStarts Friday 19 December, 14:00 UTC";
+  document.getElementById("link").value = "https://novachain.xyz/staking";
+  draftAnnouncement();
+});
+</script>
+</body>
+</html>
