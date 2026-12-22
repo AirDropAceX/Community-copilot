@@ -109,3 +109,7 @@ This project was built with AI assistance (Muse) during the buildathon window,
 directed and reviewed by the entrant. Sample project "NovaChain" and all sample
 docs, scam messages and announcements are fictional demo data written for this
 build. No real API keys are included in the code.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
