@@ -9,7 +9,7 @@ time pressure. Community Copilot does all three in one page.
 
 ## What it does
 
-Three tabs, no login, works immediately with built-in sample data:
+Four tabs, no login, works immediately with built-in sample data:
 
 1. **FAQ Chat** — Paste the project's docs or FAQ. Members ask questions and get
    answers grounded only in that text, with the exact source passage shown so a
@@ -20,7 +20,8 @@ Three tabs, no login, works immediately with built-in sample data:
    hyphenated brand domains, shortened URLs, seed phrase requests, wallet-connect
    bait, urgency pressure, fake airdrop/mint claims, and admin-impersonation DMs.
    It ends with the moderator action to take.
-3. **Announcement Drafter** — Type the news in plain words, pick a tone
+3. **Stellar Rewards** — see below.
+4. **Announcement Drafter** — Type the news in plain words, pick a tone
    (hype / professional / friendly / urgent) and platform (Telegram / Discord / X),
    and get a formatted, ready-to-post draft with a call to action and copy button.
    X drafts are kept within 280 characters.
@@ -75,6 +76,73 @@ falls back to the extractive answer automatically.
 **Security note:** no API key is in the browser code or this repo. A key
 only ever lives in the server environment or a local `.env` file.
 
+## Stellar Rewards (Stellar Hacks: Full Orbit)
+
+Built 23 December 2026 for **Stellar Hacks: Full Orbit** (deadline
+29 December 2026, 9:00pm WAT; submission planned 28 December).
+
+A moderator approves a member's helpful answer in the Rewards tab, and
+the app creates a **claimable balance** of test XLM for that member's
+Stellar address. Claimable balances fit community rewards well: the
+reward exists on chain even before the member claims it, so no wallet
+setup is needed at approval time. The tab shows the transaction hash
+(linked to the testnet explorer) and a leaderboard of rewarded
+contributors read back from Stellar.
+
+**Stellar tech used:**
+
+- Stellar JavaScript SDK (`@stellar/stellar-sdk`) in `stellar/rewards.mjs`
+- Claimable balances (`createClaimableBalance` operation, unconditional claimant)
+- Horizon testnet API (`horizon-testnet.stellar.org`), async transaction
+  submission (`/transactions_async`) with confirmation polling
+- Friendbot (`friendbot.stellar.org`) for free testnet funding
+- Testnet only: network passphrase and Horizon URL are pinned to testnet,
+  no real funds anywhere
+
+**Run it:**
+
+```bash
+cd stellar && npm install        # Stellar JS SDK (one time)
+cd ..
+# Create a testnet moderator account and fund it free via Friendbot,
+# then put its secret in .env (git-ignored, see .env.example):
+#   STELLAR_MODERATOR_SECRET=S...
+python3 server.py                # http://localhost:8000, open Stellar Rewards tab
+```
+
+The moderator secret stays server-side: `server.py` passes it to
+`stellar/reward-cli.mjs` through the environment only. It is never in
+the browser, never an argument, and never committed.
+
+**Test it end to end (throwaway accounts, no secret needed):**
+
+```bash
+cd stellar && npm run test:reward
+```
+
+This generates ephemeral moderator and member keypairs in memory,
+funds the moderator with Friendbot, creates a 5 test XLM claimable
+balance, and reads the leaderboard back from Horizon.
+
+**Verified testnet transactions (23 December 2026):**
+
+- `489820ba1435d91120224da960947d7262edd1edc4b39c0d83e36c421ffc3bac`
+  — 5 test XLM claimable balance, sponsor
+  `GD6QRXMYCXIJOQYFENMVNACKLK7BL6KWRGGDZVV2JUHAFBZCXJTYNNO4`, member
+  `GA4V2P7XGESH6PHIIHYSFO3TPUUJAK5CQBWYJPGGFFIQNXBY2EHQWDYQ`,
+  claimable balance ID
+  `00000000129ca939d0b337a37b4a5919821848df2ae3f72f6e86f53551b3711e97f23e55`.
+  Explorer: https://stellar.expert/explorer/testnet/tx/489820ba1435d91120224da960947d7262edd1edc4b39c0d83e36c421ffc3bac
+- `5e56eafaaf5f34bff1b936ef9106fdbe7509f3c0483e38a7f6283e90a443fc5a`
+  — same flow through the app API (`POST /api/rewards` + leaderboard read-back).
+- `1575d9912edcf4fcfb025526348b4e2ecbf6ae631517fc4c6d642c949f0f7303`
+  — earlier 5 test XLM claimable balance, memo "helpful answer".
+
+Note: testnet submission can take a minute or more under fee-market
+congestion; the module uses a 0.1 test XLM fee and async submission
+with polling so rewards still confirm.
+
+
 ## Demo script (2 minutes)
 
 1. **0:00** The problem: "I manage Web3 communities. Every day I answer the same
@@ -94,19 +162,24 @@ only ever lives in the server environment or a local `.env` file.
 - Moderator approval queue for drafted announcements
 - Multi-project workspaces
 - Terminal3 SDK integration (identity-verified moderator actions)
-- Stellar Rewards: claimable testnet XLM balances for helpful members
 
 ## Files
 
-- `index.html` — the whole app (HTML, CSS, JS in one file, zero dependencies)
+- `index.html` — the whole app UI (HTML, CSS, JS in one file)
+- `stellar/rewards.mjs` — Stellar JS SDK claimable-balance rewards + leaderboard
+- `stellar/reward-cli.mjs` — CLI bridge used by `server.py` (secret via env only)
+- `stellar/test-reward.mjs` — end-to-end testnet test with throwaway accounts
 - `server.py` — static server + Nexus proxy that keeps the API key server-side
 - `.env.example` — template for the local, git-ignored `.env` holding the key
 - `README.md` — this file
 
 ## AI code disclosure
 
-This project was built with AI assistance (Muse) during the buildathon window,
-directed and reviewed by the entrant. Sample project "NovaChain" and all sample
+This project was built with AI assistance (Muse) during the buildathon
+windows (Fireworks, Terminal3, Stellar Hacks), directed and reviewed by
+the entrant. The Stellar Rewards module was AI-generated and then tested
+live on Stellar testnet; transaction hashes above are real testnet
+transactions. Sample project "NovaChain" and all sample
 docs, scam messages and announcements are fictional demo data written for this
 build. No real API keys are included in the code.
 

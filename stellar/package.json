@@ -1,0 +1,1 @@
+{"dependencies":{"@stellar/stellar-sdk":"^17.5.0"},"description":"Stellar testnet claimable-balance rewards for Community Copilot (Stellar Hacks: Full Orbit).","name":"community-copilot-stellar-rewards","private":true,"scripts":{"test:reward":"node test-reward.mjs"},"type":"module","version":"0.1.0"}

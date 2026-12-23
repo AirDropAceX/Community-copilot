@@ -76,6 +76,7 @@
     <button class="tab active" data-tab="faq">💬 FAQ Chat</button>
     <button class="tab" data-tab="scam">🛡️ Scam Link Check</button>
     <button class="tab" data-tab="announce">📣 Announcement Drafter</button>
+    <button class="tab" data-tab="rewards">⭐ Stellar Rewards</button>
   </nav>
 
   <!-- ============ TAB 1: FAQ CHAT ============ -->
@@ -142,10 +143,34 @@
     <button class="ghost" id="sampleDraftBtn">Load sample</button>
     <div class="result" id="draftResult"></div>
   </section>
+
+  <!-- ============ TAB 4: STELLAR REWARDS ============ -->
+  <section class="panel" id="panel-rewards">
+    <h2>Reward helpful members on Stellar testnet</h2>
+    <p class="hint">A moderator approves a member's helpful answer, and Community Copilot creates a <b>claimable balance</b> of test XLM for that member's Stellar address using the Stellar JavaScript SDK. The reward exists on chain before the member claims it, so no wallet setup is needed at approval time. Testnet only, funded free through Friendbot, no real funds. The moderator secret stays on the server; the browser never sees it.</p>
+    <label for="rewardName">Member name</label>
+    <input type="text" id="rewardName" placeholder="e.g. Ada from Discord">
+    <label for="rewardAddress">Member Stellar address (G...)</label>
+    <input type="text" id="rewardAddress" placeholder="G...">
+    <div class="row">
+      <div>
+        <label for="rewardAmount">Reward (test XLM)</label>
+        <input type="text" id="rewardAmount" value="5">
+      </div>
+      <div>
+        <label for="rewardNote">Reason (on-chain memo)</label>
+        <input type="text" id="rewardNote" value="helpful answer">
+      </div>
+    </div>
+    <button class="primary" id="rewardBtn">Approve answer &amp; send reward</button>
+    <button class="ghost" id="leaderboardBtn">Load leaderboard from Stellar</button>
+    <div class="result" id="rewardResult"></div>
+    <div class="result" id="leaderboardResult"></div>
+  </section>
 </main>
 
 <footer>
-  Roadmap: Discord and Telegram bot integration, impersonator handle monitoring, multi project workspaces, moderator approval queue.
+  Roadmap: Discord and Telegram bot integration, impersonator handle monitoring, multi project workspaces, moderator approval queue. Stellar Rewards tab added for Stellar Hacks: Full Orbit (testnet claimable balances).
   Built for the Fireworks Ultra-fast Buildathon, Indie track. FAQ answers are grounded in the pasted docs and written by Fireworks Nexus Auto through a local server proxy, with an offline extractive fallback.
 </footer>
 
@@ -474,6 +499,62 @@ document.getElementById("sampleDraftBtn").addEventListener("click", () => {
   document.getElementById("details").value = "12% APY for the first 30 days\nMinimum stake 100 NOVA\nRewards paid every Monday\nStarts Friday 19 December, 14:00 UTC";
   document.getElementById("link").value = "https://novachain.xyz/staking";
   draftAnnouncement();
+});
+
+/* ================================================================
+   TAB 4 — STELLAR REWARDS (testnet claimable balances)
+   The browser sends only the member address, amount and note to
+   POST /api/rewards on server.py, which runs stellar/reward-cli.mjs
+   (Stellar JS SDK). The moderator secret never reaches the browser.
+   ================================================================ */
+const rewardBox = document.getElementById("rewardResult");
+document.getElementById("rewardBtn").addEventListener("click", async () => {
+  const name = document.getElementById("rewardName").value.trim();
+  const memberAddress = document.getElementById("rewardAddress").value.trim();
+  const amount = document.getElementById("rewardAmount").value.trim() || "5";
+  const note = document.getElementById("rewardNote").value.trim() || "helpful answer";
+  rewardBox.className = "result show";
+  if (!/^G[A-Z2-7]{55}$/.test(memberAddress)){
+    rewardBox.innerHTML = "<p>Enter a valid Stellar address first: it starts with G and is 56 characters.</p>";
+    return;
+  }
+  rewardBox.innerHTML = "<p>Creating claimable balance on Stellar testnet... this can take a minute under congestion.</p>";
+  try {
+    const res = await fetch("/api/rewards", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memberAddress, amount, note })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || ("HTTP " + res.status));
+    rewardBox.innerHTML =
+      '<div class="verdict" style="color:var(--green)">⭐ Reward sent on Stellar testnet</div>' +
+      '<p class="meta">' + data.amount + " test XLM claimable balance for " +
+      (name ? name + " (" : "") + data.memberAddress + (name ? ")" : "") + "</p>" +
+      '<p class="meta">Transaction: <a href="' + data.explorerUrl + '" target="_blank" rel="noopener" style="color:var(--accent2)">' + data.txHash + "</a></p>" +
+      (data.claimableBalanceId ? '<p class="meta">Claimable balance ID: ' + data.claimableBalanceId + "</p>" : "");
+    document.getElementById("leaderboardBtn").click();
+  } catch (e) {
+    rewardBox.innerHTML = "<p>Could not create the reward: " + e.message + "</p>" +
+      '<p class="meta">Rewards need the local server running (python3 server.py) with STELLAR_MODERATOR_SECRET set in .env. See README.</p>';
+  }
+});
+document.getElementById("leaderboardBtn").addEventListener("click", async () => {
+  const box = document.getElementById("leaderboardResult");
+  box.className = "result show";
+  box.innerHTML = "<p>Reading claimable balances back from Horizon testnet...</p>";
+  try {
+    const res = await fetch("/api/rewards/leaderboard");
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || ("HTTP " + res.status));
+    if (!data.rows.length){ box.innerHTML = "<p>No rewards yet. Approve a helpful answer above to create the first one.</p>"; return; }
+    box.innerHTML = '<div class="verdict">🏆 Reward leaderboard (from Stellar)</div>' +
+      '<ul class="reasons">' + data.rows.map((r, i) =>
+        "<li>#" + (i + 1) + " " + r.memberAddress.slice(0, 8) + "..." + r.memberAddress.slice(-4) +
+        " — " + r.totalXlm + " test XLM across " + r.rewards + " reward" + (r.rewards > 1 ? "s" : "") + "</li>"
+      ).join("") + "</ul>";
+  } catch (e) {
+    box.innerHTML = "<p>Could not load leaderboard: " + e.message + "</p>";
+  }
 });
 </script>
 </body>

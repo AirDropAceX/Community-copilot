@@ -13,9 +13,16 @@ Run:
 
 Without a key the app still works: /api/chat returns 503 and the page
 falls back to its offline extractive answers.
+
+Stellar Rewards (testnet only): POST /api/rewards and
+GET /api/rewards/leaderboard call stellar/reward-cli.mjs (Stellar JS
+SDK, claimable balances). The moderator secret comes from
+STELLAR_MODERATOR_SECRET in the environment or git-ignored .env and
+never reaches the browser.
 """
 import json
 import os
+import subprocess
 import urllib.error
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -26,17 +33,41 @@ API_URL = "https://api.fireworks.ai/inference/v1/chat/completions"
 MODEL = os.environ.get("NEXUS_MODEL", "auto")  # Nexus Auto router (Pro plan)
 
 
-def load_key():
-    key = os.environ.get("NEXUS_API_KEY") or os.environ.get("FIREWORKS_API_KEY")
-    if key:
-        return key.strip()
+def load_env(name):
+    val = os.environ.get(name)
+    if val:
+        return val.strip()
     env_file = ROOT / ".env"
     if env_file.exists():
         for line in env_file.read_text().splitlines():
             line = line.strip()
-            if line.startswith(("NEXUS_API_KEY=", "FIREWORKS_API_KEY=")):
+            if line.startswith(name + "="):
                 return line.split("=", 1)[1].strip().strip('"').strip("'")
     return ""
+
+
+def load_key():
+    return load_env("NEXUS_API_KEY") or load_env("FIREWORKS_API_KEY")
+
+
+def run_stellar_cli(args):
+    """Run stellar/reward-cli.mjs. Secret travels via environment only,
+    never as an argument, and is never logged."""
+    secret = load_env("STELLAR_MODERATOR_SECRET")
+    if not secret:
+        return 503, {"ok": False, "error": "STELLAR_MODERATOR_SECRET is not configured on the server. "
+                     "Create a testnet account, fund it at friendbot.stellar.org, and put its secret in .env (see .env.example)."}
+    env = dict(os.environ, STELLAR_MODERATOR_SECRET=secret)
+    try:
+        proc = subprocess.run(
+            ["node", str(ROOT / "stellar" / "reward-cli.mjs")] + args,
+            capture_output=True, text=True, timeout=240, env=env, cwd=str(ROOT / "stellar"))
+        out = json.loads(proc.stdout.strip().splitlines()[-1])
+        return (200 if out.get("ok") else 502), out
+    except FileNotFoundError:
+        return 503, {"ok": False, "error": "Node.js not found. Install Node 18+ and run: cd stellar && npm install"}
+    except Exception as e:
+        return 502, {"ok": False, "error": f"Stellar reward failed: {type(e).__name__}"}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -52,6 +83,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path == "/api/rewards/leaderboard":
+            status, payload = run_stellar_cli(["leaderboard"])
+            self._json(status, payload)
+            return
         if self.path == "/api/health":
             self._json(200, {"ok": True, "model": MODEL,
                              "key_configured": bool(load_key())})
@@ -59,6 +94,22 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        if self.path == "/api/rewards":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                req = json.loads(self.rfile.read(length) or b"{}")
+            except (ValueError, json.JSONDecodeError):
+                self._json(400, {"ok": False, "error": "invalid JSON"})
+                return
+            address = str(req.get("memberAddress", "")).strip()
+            amount = str(req.get("amount", "5")).strip()
+            note = str(req.get("note", "helpful answer")).strip()[:28]
+            if not address:
+                self._json(400, {"ok": False, "error": "memberAddress required"})
+                return
+            status, payload = run_stellar_cli(["create", address, amount, note])
+            self._json(status, payload)
+            return
         if self.path != "/api/chat":
             self._json(404, {"error": "not found"})
             return
